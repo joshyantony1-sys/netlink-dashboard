@@ -22,7 +22,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, render_template
 
-from router_client import RouterClient, RouterError
+from router_client_browser import RouterClient, RouterError
 
 # These ONTs often use self-signed certs; silence the noisy warning.
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -116,7 +116,7 @@ def status():
 
 
 if __name__ == "__main__":
-    mode = "DEMO mode (sample data)" if DEMO else "LIVE mode (config.json)"
+    mode = "DEMO mode (sample data)" if DEMO else "LIVE mode - BROWSER engine (config.json)"
     print(f"\n  Netlink dashboard — {mode}")
     print("  Open http://127.0.0.1:5000  in your browser\n")
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    app.run(host="0.0.0.0", port=5000, debug=False)
