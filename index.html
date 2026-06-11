@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Netlink · monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink:       #0A1417;
+    --surface:   #10211F;
+    --surface-2: #16302C;
+    --line:      #1E3A38;
+    --text:      #E6EFEA;
+    --muted:     #6F9189;
+    --aqua:      #54D6C4;   /* light through glass — the brand accent  */
+    --signal:    #E8A04B;   /* amber — reserved for optical power data */
+    --down:      #E0695C;   /* fault / offline                         */
+
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --display: "Space Grotesk", system-ui, sans-serif;
+    --body: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 600px at 78% -10%, #0e2422 0%, transparent 60%),
+      var(--ink);
+    color: var(--text);
+    font-family: var(--body);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 22px 80px; }
+
+  /* ---- header ------------------------------------------------------- */
+  header.bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+
+  .mark { display: flex; align-items: center; gap: 12px; }
+  .core {
+    width: 13px; height: 13px; border-radius: 50%;
+    background: var(--aqua);
+    box-shadow: 0 0 0 4px rgba(84,214,196,.14), 0 0 18px 2px rgba(84,214,196,.55);
+  }
+  .mark h1 {
+    font-family: var(--display); font-weight: 600; font-size: 19px; letter-spacing: .02em;
+    margin: 0;
+  }
+  .mark h1 span { color: var(--muted); font-weight: 400; }
+
+  .pill {
+    font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+    padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line);
+    color: var(--muted); display: inline-flex; align-items: center; gap: 8px;
+    background: var(--surface);
+  }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .pill[data-state="live"] { color: var(--aqua); border-color: rgba(84,214,196,.35); }
+  .pill[data-state="live"] .dot { background: var(--aqua); box-shadow: 0 0 8px var(--aqua); }
+  .pill[data-state="demo"] { color: var(--signal); border-color: rgba(232,160,75,.35); }
+  .pill[data-state="demo"] .dot { background: var(--signal); }
+  .pill[data-state="down"] { color: var(--down); border-color: rgba(224,105,92,.4); }
+  .pill[data-state="down"] .dot { background: var(--down); }
+
+  /* ---- signature: the optical fiber line ---------------------------- */
+  .fiber {
+    position: relative; height: 2px; margin: 22px 0 30px; border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--line) 12%, var(--line) 88%, transparent);
+    overflow: hidden;
+  }
+  .fiber::after {
+    content: ""; position: absolute; top: -2px; left: -8%;
+    width: 56px; height: 6px; border-radius: 6px;
+    background: radial-gradient(closest-side, var(--aqua), transparent 70%);
+    filter: blur(.5px);
+    animation: travel 3.6s linear infinite;
+  }
+  .fiber[data-state="down"]::after { background: radial-gradient(closest-side, var(--down), transparent 70%); animation: none; opacity:.5; }
+  .fiber[data-state="demo"]::after { background: radial-gradient(closest-side, var(--signal), transparent 70%); }
+  @keyframes travel { from { left: -8%; } to { left: 104%; } }
+  @media (prefers-reduced-motion: reduce) {
+    .fiber::after { animation: none; left: 50%; }
+  }
+
+  /* ---- hero --------------------------------------------------------- */
+  .hero { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .panel {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px;
+  }
+  .eyebrow {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 14px;
+  }
+  .state-line { display: flex; align-items: baseline; gap: 12px; }
+  .state-big { font-family: var(--display); font-size: 34px; font-weight: 600; line-height: 1; margin: 0; }
+  .state-big.up { color: var(--aqua); }
+  .state-big.down { color: var(--down); }
+
+  .kv-inline { display: flex; flex-wrap: wrap; gap: 26px 40px; margin-top: 20px; }
+  .kv-inline .k { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .kv-inline .v { font-family: var(--mono); font-size: 17px; color: var(--text); margin-top: 4px; }
+
+  .optic { display: flex; flex-direction: column; justify-content: center; }
+  .optic .rx { font-family: var(--mono); font-size: 40px; font-weight: 600; color: var(--signal); line-height: 1; }
+  .optic .rx small { font-size: 16px; color: var(--muted); margin-left: 6px; }
+  .optic .scale { height: 6px; border-radius: 4px; margin: 16px 0 10px; background: var(--surface-2); position: relative; overflow: hidden; }
+  .optic .scale > span { position: absolute; top: 0; bottom: 0; left: 0; background: linear-gradient(90deg, var(--down), var(--signal), var(--aqua)); border-radius: 4px; }
+  .optic .scalenote { font-family: var(--mono); font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+
+  /* ---- section cards ------------------------------------------------ */
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .card h2 { font-family: var(--display); font-size: 15px; font-weight: 600; margin: 0 0 14px; letter-spacing: .01em; }
+  .rows { display: flex; flex-direction: column; }
+  .row { display: flex; justify-content: space-between; gap: 18px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: none; }
+  .row .k { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+  .row .v { font-family: var(--mono); font-size: 12.5px; color: var(--text); text-align: right; word-break: break-word; }
+  .card .err { font-family: var(--mono); font-size: 12px; color: var(--down); }
+
+  /* ---- clients ------------------------------------------------------ */
+  .clients { margin-top: 14px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--muted); text-align: left; padding: 0 14px 12px; font-weight: 500;
+  }
+  tbody td { font-family: var(--mono); font-size: 13px; padding: 11px 14px; border-top: 1px solid var(--line); }
+  tbody tr:hover { background: var(--surface-2); }
+
+  /* ---- footer ------------------------------------------------------- */
+  footer.foot { display: flex; align-items: center; justify-content: space-between; margin-top: 24px; }
+  .foot .meta { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .btn {
+    font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+    background: transparent; color: var(--aqua); border: 1px solid var(--line);
+    padding: 9px 16px; border-radius: 9px; cursor: pointer;
+  }
+  .btn:hover { border-color: rgba(84,214,196,.45); }
+  .btn:focus-visible, .pill:focus-visible { outline: 2px solid var(--aqua); outline-offset: 2px; }
+
+  .notice {
+    font-family: var(--mono); font-size: 13px; color: var(--down);
+    border: 1px solid rgba(224,105,92,.35); background: rgba(224,105,92,.07);
+    border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;
+  }
+  .notice b { color: var(--text); }
+
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: 1fr; }
+    .state-big { font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <div class="mark">
+      <span class="core" aria-hidden="true"></span>
+      <h1>netlink <span>/ monitor</span></h1>
+    </div>
+    <span id="pill" class="pill" data-state="" tabindex="0">
+      <span class="dot"></span><span id="pillText">connecting</span>
+    </span>
+  </header>
+
+  <div id="fiber" class="fiber" aria-hidden="true"></div>
+
+  <div id="noticeSlot"></div>
+
+  <section class="hero">
+    <div class="panel">
+      <p class="eyebrow">Connection</p>
+      <div class="state-line">
+        <h2 id="connState" class="state-big">—</h2>
+      </div>
+      <div class="kv-inline">
+        <div><div class="k">Public IP</div><div id="pubip" class="v">—</div></div>
+        <div><div class="k">Uptime</div><div id="uptime" class="v">—</div></div>
+        <div><div class="k">Gateway</div><div id="gateway" class="v">—</div></div>
+      </div>
+    </div>
+
+    <div class="panel optic">
+      <p class="eyebrow">Optical receive</p>
+      <div><span id="rxval" class="rx">—</span></div>
+      <div class="scale"><span id="rxbar" style="width:0%"></span></div>
+      <div class="scalenote"><span>-30 dBm</span><span>weak → strong</span><span>-8 dBm</span></div>
+    </div>
+  </section>
+
+  <div id="grid" class="grid"></div>
+
+  <div id="clientsWrap" class="clients" hidden>
+    <div class="card">
+      <h2>Connected clients</h2>
+      <table>
+        <thead id="clientHead"></thead>
+        <tbody id="clientBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <span id="updated" class="meta">—</span>
+    <button id="refresh" class="btn">Refresh now</button>
+  </footer>
+</div>
+
+<script>
+const POLL_MS = 8000;
+
+const $ = (id) => document.getElementById(id);
+
+function findValue(sections, keywords) {
+  for (const sec of Object.values(sections || {})) {
+    for (const [k, v] of Object.entries(sec)) {
+      const low = k.toLowerCase();
+      if (keywords.some(w => low.includes(w))) return v;
+    }
+  }
+  return null;
+}
+
+function rxToPercent(rxStr) {
+  // map roughly -30 dBm (weak) .. -8 dBm (strong) to 0..100%
+  const m = (rxStr || "").match(/-?\d+(\.\d+)?/);
+  if (!m) return 0;
+  const dbm = parseFloat(m[0]);
+  const pct = ((dbm - (-30)) / ((-8) - (-30))) * 100;
+  return Math.max(0, Math.min(100, pct));
+}
+
+function setState(state, label) {
+  const pill = $("pill"), fiber = $("fiber");
+  pill.dataset.state = state;
+  fiber.dataset.state = state;
+  $("pillText").textContent = label;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+function renderSections(sections) {
+  const grid = $("grid");
+  grid.innerHTML = "";
+  for (const [name, fields] of Object.entries(sections || {})) {
+    const card = document.createElement("div");
+    card.className = "card";
+    if (fields._error) {
+      card.innerHTML = `<h2>${escapeHtml(name)}</h2><div class="err">${escapeHtml(fields._error)}</div>`;
+    } else {
+      const rows = Object.entries(fields)
+        .map(([k, v]) => `<div class="row"><span class="k">${escapeHtml(k)}</span><span class="v">${escapeHtml(v)}</span></div>`)
+        .join("");
+      card.innerHTML = `<h2>${escapeHtml(name)}</h2><div class="rows">${rows || '<div class="err">No data</div>'}</div>`;
+    }
+    grid.appendChild(card);
+  }
+}
+
+function renderClients(clients) {
+  const wrap = $("clientsWrap");
+  if (!clients || !clients.length) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+  const cols = Object.keys(clients[0]);
+  $("clientHead").innerHTML = "<tr>" + cols.map(c => `<th>${escapeHtml(c)}</th>`).join("") + "</tr>";
+  $("clientBody").innerHTML = clients.map(row =>
+    "<tr>" + cols.map(c => `<td>${escapeHtml(row[c] ?? "")}</td>`).join("") + "</tr>"
+  ).join("");
+}
+
+function showNotice(html) {
+  $("noticeSlot").innerHTML = html ? `<div class="notice">${html}</div>` : "";
+}
+
+function render(data) {
+  if (!data.ok) {
+    setState("down", "offline");
+    $("connState").textContent = "Unreachable";
+    $("connState").className = "state-big down";
+    showNotice(`<b>Can't reach the router.</b> ${escapeHtml(data.error || "")}<br>Check the IP and password in config.json, or start with <b>DEMO=1 python app.py</b>.`);
+    return;
+  }
+  showNotice("");
+
+  const sections = data.sections || {};
+  const connRaw = findValue(sections, ["connection status", "status", "link"]) || "";
+  const isUp = /up|connect|online|enable/i.test(connRaw) && !/disconn|down/i.test(connRaw);
+
+  setState(data.demo ? "demo" : "live", data.demo ? "demo data" : "live");
+
+  $("connState").textContent = connRaw || (isUp ? "Connected" : "Unknown");
+  $("connState").className = "state-big " + (isUp ? "up" : (connRaw ? "down" : ""));
+
+  $("pubip").textContent   = findValue(sections, ["ip address", "wan ip", "public"]) || "—";
+  $("uptime").textContent  = findValue(sections, ["uptime", "up time", "online time"]) || "—";
+  $("gateway").textContent = findValue(sections, ["gateway"]) || "—";
+
+  const rx = findValue(sections, ["rx power", "receive power", "optical rx", "rx optical"]);
+  $("rxval").innerHTML = rx ? escapeHtml(rx) : "—";
+  $("rxbar").style.width = (rx ? rxToPercent(rx) : 0) + "%";
+
+  renderSections(sections);
+  renderClients(data.clients);
+
+  const t = new Date();
+  $("updated").textContent = "Updated " + t.toLocaleTimeString();
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/status", { cache: "no-store" });
+    const data = await r.json();
+    render(data);
+  } catch (e) {
+    setState("down", "offline");
+    showNotice(`<b>The dashboard server isn't responding.</b> Make sure <b>python app.py</b> is still running.`);
+  }
+}
+
+$("refresh").addEventListener("click", load);
+load();
+setInterval(load, POLL_MS);
+</script>
+</body>
+</html>

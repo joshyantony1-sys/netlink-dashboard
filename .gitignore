@@ -1,0 +1,12 @@
+# Secrets — your real router credentials live here. NEVER commit this.
+config.json
+
+# Local diagnostic captures — may contain your IP, serial, tokens.
+debug_*.html
+sample_login.html
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

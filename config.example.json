@@ -1,0 +1,38 @@
+{
+  "router_url": "http://192.168.1.1",
+  "timeout_seconds": 8,
+  "auth": {
+    "method": "form",
+    "username": "admin",
+    "password": "REPLACE_WITH_YOUR_ROUTER_PASSWORD",
+    "login_page_path": "/admin/login.asp",
+    "login_path": "/boaform/admin/formLogin",
+    "username_field": "username",
+    "password_field": "psd",
+    "verification_field": "verification_code",
+    "base64_password": false,
+    "extra_fields": {},
+    "logout_path": "/boaform/admin/formLogout"
+  },
+  "pages": [
+    {
+      "name": "Device Info",
+      "path": "/status_device_basic_info.asp"
+    },
+    {
+      "name": "WAN Info",
+      "path": "/status_net_connet_info.asp",
+      "type": "wan"
+    },
+    {
+      "name": "Uptime",
+      "path": "/status_pppoe_uptime.asp",
+      "type": "uptime"
+    },
+    {
+      "name": "Optical Info",
+      "path": "/status_gpon.asp",
+      "type": "gpon"
+    }
+  ]
+}
